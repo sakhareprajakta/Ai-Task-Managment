@@ -1,7 +1,6 @@
-node_modules
+node_modules/
 .env
-backend/node_modules
-frontend/node_modules
-*.zip
-backend.zip
-frontend.zip
+.env.local
+dist/
+build/
+.DS_Store

@@ -1,27 +1,54 @@
-
 const jwt = require("jsonwebtoken");
+const User = require("../model/User");
 
-const protect = (req, res, next) => {
+const protect = async (req, res, next) => {
   const header = req.headers.authorization;
 
-  if (!header) return res.status(401).json({ error: "No token" });
+  if (!header || !header.startsWith("Bearer ")) {
+    return res.status(401).json({ error: "Authentication required" });
+  }
 
   const token = header.split(" ")[1];
 
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    req.user = decoded;
+    const dbUser = await User.findById(decoded.id).select(
+      "_id name email role managerId department departmentId isActive"
+    );
+
+    if (!dbUser) {
+      return res.status(401).json({ error: "User account not found" });
+    }
+    if (dbUser.isActive === false) {
+      return res.status(403).json({ error: "Account is deactivated" });
+    }
+
+    req.user = {
+      id: dbUser._id.toString(),
+      _id: dbUser._id,
+      name: dbUser.name,
+      email: dbUser.email,
+      role: dbUser.role,
+      managerId: dbUser.managerId ? dbUser.managerId.toString() : null,
+      department: dbUser.department,
+      departmentId: dbUser.departmentId ? dbUser.departmentId.toString() : null,
+    };
     next();
   } catch {
-    return res.status(401).json({ error: "Invalid token" });
+    return res.status(401).json({ error: "Invalid or expired token" });
   }
 };
 
-const adminOnly = (req, res, next) => {
-  if (req.user.role !== "admin") {
-    return res.status(403).json({ error: "Admin access only" });
+const authorize = (...allowedRoles) => (req, res, next) => {
+  if (!req.user || !allowedRoles.includes(req.user.role)) {
+    return res.status(403).json({
+      error: `Forbidden: requires ${allowedRoles.join(" or ")} role`,
+    });
   }
   next();
 };
 
-module.exports = { protect, adminOnly };
+const adminOnly = authorize("admin");
+const managerOrAdmin = authorize("admin", "manager");
+
+module.exports = { protect, authorize, adminOnly, managerOrAdmin };

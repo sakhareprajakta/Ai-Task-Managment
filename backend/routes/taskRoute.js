@@ -1,40 +1,37 @@
-
 const express = require("express");
 const router = express.Router();
-const axios = require("axios");
-
-const { protect, adminOnly } = require("../middleware/auth");
+const { protect, managerOrAdmin } = require("../middleware/auth");
 const {
   suggestTask,
+  breakdownTask,
+  prioritizeTask,
+  aiInsights,
   createTask,
   getAllTask,
+  getTaskById,
   updateTask,
-  deleteTask
+  approveTask,
+  addComment,
+  addSubtasks,
+  toggleSubtask,
+  deleteTask,
 } = require("../controller/taskController");
 
+// AI routes
 router.post("/suggest", protect, suggestTask);
-router.post("/createTask", protect, adminOnly, createTask);
+router.post("/ai/breakdown", protect, breakdownTask);
+router.post("/ai/prioritize", protect, prioritizeTask);
+router.post("/ai/insights", protect, aiInsights);
+
+// Task CRUD & workflows
+router.post("/createTask", protect, managerOrAdmin, createTask);
 router.get("/getTaskList", protect, getAllTask);
+router.get("/:id", protect, getTaskById);
 router.put("/:id", protect, updateTask);
-router.delete("/:id", protect, adminOnly, deleteTask);
-
-// Debug route (OK to keep)
-router.get("/list-models", async (req, res) => {
-  const key = process.env.GEMINI_API_KEY;
-  try {
-    const response = await axios.get(
-      "https://generativelanguage.googleapis.com/v1beta/models",
-      { params: { key } }
-    );
-
-    const models = response.data.models
-      .filter(m => m.supportedGenerationMethods?.includes("generateContent"))
-      .map(m => m.name);
-
-    res.json({ availableModels: models });
-  } catch (error) {
-    res.status(500).json({ error: error?.response?.data || error.message });
-  }
-});
+router.post("/:id/approve", protect, managerOrAdmin, approveTask);
+router.post("/:id/comments", protect, addComment);
+router.post("/:id/subtasks", protect, managerOrAdmin, addSubtasks);
+router.patch("/:id/subtasks/:subId", protect, toggleSubtask);
+router.delete("/:id", protect, managerOrAdmin, deleteTask);
 
 module.exports = router;

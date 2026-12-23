@@ -8,15 +8,19 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const savedToken = localStorage.getItem("token");
-    const savedUser = localStorage.getItem("user");
-
-    if (savedToken && savedUser) {
-      setToken(savedToken);
-      setUser(JSON.parse(savedUser));
+    try {
+      const savedToken = localStorage.getItem("token");
+      const savedUser = localStorage.getItem("user");
+      if (savedToken && savedUser) {
+        setToken(savedToken);
+        setUser(JSON.parse(savedUser));
+      }
+    } catch {
+      localStorage.removeItem("token");
+      localStorage.removeItem("user");
+    } finally {
+      setLoading(false);
     }
-
-    setLoading(false);
   }, []);
 
   const login = (tokenVal, userData) => {
@@ -26,21 +30,34 @@ export function AuthProvider({ children }) {
     localStorage.setItem("user", JSON.stringify(userData));
   };
 
+  const updateUser = (userData) => {
+    setUser(userData);
+    localStorage.setItem("user", JSON.stringify(userData));
+  };
+
   const logout = () => {
     setToken(null);
     setUser(null);
-    localStorage.clear();
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
   };
+
+  const role = user?.role || "user";
 
   return (
     <AuthContext.Provider
       value={{
         user,
         token,
+        role,
         login,
+        updateUser,
         logout,
         loading,
-        isAdmin: user?.role === "admin",
+        isAdmin: role === "admin",
+        isManager: role === "manager",
+        isEmployee: role === "user",
+        canManageTasks: role === "admin" || role === "manager",
       }}
     >
       {children}
