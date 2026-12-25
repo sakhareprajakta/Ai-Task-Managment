@@ -29,6 +29,7 @@ import {
 import StatCard from "../components/common/StatCard";
 import Avatar from "../components/common/Avatar";
 import { StatusBadge, PriorityBadge, isOverdue, formatDate } from "../components/common/Badge";
+import { useTheme } from "../context/ThemeContext";
 
 export default function OverviewView({
   role,
@@ -39,6 +40,19 @@ export default function OverviewView({
   onOpenTask,
   onCreateTask,
 }) {
+  const { theme } = useTheme();
+  const isDark = theme === "dark";
+  const gridColor = isDark ? "#1E293B" : "#E2E8F0";
+  const tickColor = isDark ? "#94A3B8" : "#64748B";
+  const tooltipStyle = {
+    borderRadius: "12px",
+    border: `1px solid ${isDark ? "#334155" : "#E2E8F0"}`,
+    backgroundColor: isDark ? "#0F172A" : "#FFFFFF",
+    color: isDark ? "#F8FAFC" : "#0F172A",
+    boxShadow: "0 10px 25px -5px rgba(15,23,42,0.18)",
+    fontSize: "12px",
+  };
+
   const kpis = stats?.kpis || {};
   const weeklyProgress = stats?.weeklyProgress || [];
   const statusBreakdown = (stats?.statusBreakdown || []).filter((d) => d.value > 0);
@@ -51,12 +65,15 @@ export default function OverviewView({
     .sort((a, b) => new Date(a.dueDate || "2999-12-31") - new Date(b.dueDate || "2999-12-31"))
     .slice(0, 5);
 
+  const completionRate = kpis.completionRate || 0;
+
   return (
     <div className="space-y-6">
       {/* Welcome Banner */}
-      <div className="card p-6 bg-gradient-to-r from-indigo-600 via-indigo-600 to-violet-600 border-0 text-white shadow-lg shadow-indigo-600/15">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
+      <div className="card p-6 bg-gradient-to-r from-indigo-600 via-indigo-600 to-violet-600 border-0 text-white shadow-lg shadow-indigo-600/15 relative overflow-hidden">
+        <div className="absolute -right-12 -top-12 h-48 w-48 rounded-full bg-white/10 blur-2xl pointer-events-none" />
+        <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-2">
             <p className="text-xs font-semibold uppercase tracking-widest text-indigo-100">
               {role === "admin"
                 ? "Organization Command Center"
@@ -64,18 +81,29 @@ export default function OverviewView({
                   ? "Team Performance Hub"
                   : "Personal Workspace"}
             </p>
-            <h2 className="mt-1 text-2xl font-bold tracking-tight">
+            <h2 className="text-2xl font-bold tracking-tight">
               Welcome back, {user?.name?.split(" ")[0] || "there"}
             </h2>
-            <p className="mt-1 text-sm text-indigo-100/90 max-w-xl">
+            <p className="text-sm text-indigo-100/90 max-w-xl">
               {role === "admin"
                 ? `Overseeing ${kpis.totalEmployees || 0} employees, ${kpis.totalManagers || 0} managers, and ${kpis.totalTasks || 0} total tasks across your organization.`
                 : role === "manager"
                   ? `You have ${kpis.pendingApprovalTasks || 0} task(s) awaiting approval and ${kpis.overdueTasks || 0} overdue item(s) on your team.`
                   : `You have ${kpis.activeTasks || 0} active task(s) and ${kpis.todaysTasks || 0} due today. Let's make great progress!`}
             </p>
+            <div className="pt-1 flex items-center gap-3 max-w-xs">
+              <div className="h-1.5 flex-1 rounded-full bg-white/20 overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-emerald-300 transition-all duration-500"
+                  style={{ width: `${completionRate}%` }}
+                />
+              </div>
+              <span className="text-xs font-semibold text-indigo-100">
+                {completionRate}% done
+              </span>
+            </div>
           </div>
-          <div className="flex flex-wrap gap-2.5">
+          <div className="flex flex-wrap gap-2.5 shrink-0">
             <button
               type="button"
               onClick={() => onNavigate("ai")}
@@ -118,7 +146,7 @@ export default function OverviewView({
           <StatCard
             label="Completed Tasks"
             value={kpis.completedTasks || 0}
-            subtitle={`${kpis.completionRate || 0}% completion rate`}
+            subtitle={`${completionRate}% completion rate`}
             icon={TrendingUp}
             tone="emerald"
             onClick={() => onNavigate("analytics")}
@@ -200,7 +228,7 @@ export default function OverviewView({
           />
           <StatCard
             label="Completion Rate"
-            value={`${kpis.completionRate || 0}%`}
+            value={`${completionRate}%`}
             subtitle={`${kpis.pendingApprovalTasks || 0} to approve`}
             icon={ClipboardCheck}
             tone="amber"
@@ -229,7 +257,7 @@ export default function OverviewView({
           <StatCard
             label="Completed"
             value={kpis.completedTasks || 0}
-            subtitle={`${kpis.completionRate || 0}% rate`}
+            subtitle={`${completionRate}% rate`}
             icon={TrendingUp}
             tone="emerald"
           />
@@ -249,13 +277,17 @@ export default function OverviewView({
         <div className="card p-6 lg:col-span-2">
           <div className="flex items-center justify-between mb-4">
             <div>
-              <h3 className="text-base font-bold text-slate-900">Weekly Task Progress</h3>
-              <p className="text-xs text-slate-500">Tasks created vs completed over the last 7 days</p>
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                Weekly Task Progress
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Tasks created vs completed over the last 7 days
+              </p>
             </div>
             <button
               type="button"
               onClick={() => onNavigate("analytics")}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-700"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:text-indigo-700"
             >
               Full Report <ArrowRight className="h-3.5 w-3.5" />
             </button>
@@ -265,25 +297,18 @@ export default function OverviewView({
               <AreaChart data={weeklyProgress}>
                 <defs>
                   <linearGradient id="colorCreated" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#6366F1" stopOpacity={0.25} />
+                    <stop offset="5%" stopColor="#6366F1" stopOpacity={0.28} />
                     <stop offset="95%" stopColor="#6366F1" stopOpacity={0} />
                   </linearGradient>
                   <linearGradient id="colorDone" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#10B981" stopOpacity={0.25} />
+                    <stop offset="5%" stopColor="#10B981" stopOpacity={0.28} />
                     <stop offset="95%" stopColor="#10B981" stopOpacity={0} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-                <XAxis dataKey="day" tick={{ fontSize: 12, fill: "#64748B" }} axisLine={false} tickLine={false} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: "#64748B" }} axisLine={false} tickLine={false} />
-                <Tooltip
-                  contentStyle={{
-                    borderRadius: "12px",
-                    border: "1px solid #E2E8F0",
-                    boxShadow: "0 10px 25px -5px rgba(15,23,42,0.1)",
-                    fontSize: "12px",
-                  }}
-                />
+                <CartesianGrid strokeDasharray="3 3" stroke={gridColor} vertical={false} />
+                <XAxis dataKey="day" tick={{ fontSize: 12, fill: tickColor }} axisLine={false} tickLine={false} />
+                <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: tickColor }} axisLine={false} tickLine={false} />
+                <Tooltip contentStyle={tooltipStyle} />
                 <Area
                   type="monotone"
                   dataKey="created"
@@ -309,8 +334,12 @@ export default function OverviewView({
 
         {/* Task Completion Overview (Donut) */}
         <div className="card p-6">
-          <h3 className="text-base font-bold text-slate-900">Task Completion Overview</h3>
-          <p className="text-xs text-slate-500 mb-2">Current status distribution</p>
+          <h3 className="text-base font-bold text-slate-900 dark:text-white">
+            Task Completion Overview
+          </h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mb-2">
+            Current status distribution
+          </p>
           {statusBreakdown.length === 0 ? (
             <div className="flex h-56 items-center justify-center text-sm text-slate-400">
               No tasks yet
@@ -333,31 +362,30 @@ export default function OverviewView({
                       <Cell key={idx} fill={entry.color} />
                     ))}
                   </Pie>
-                  <Tooltip
-                    contentStyle={{
-                      borderRadius: "12px",
-                      border: "1px solid #E2E8F0",
-                      fontSize: "12px",
-                    }}
-                  />
+                  <Tooltip contentStyle={tooltipStyle} />
                 </PieChart>
               </ResponsiveContainer>
               <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-                <span className="text-2xl font-bold text-slate-900">
-                  {kpis.completionRate || 0}%
+                <span className="text-2xl font-bold text-slate-900 dark:text-white">
+                  {completionRate}%
                 </span>
-                <span className="text-[11px] font-medium text-slate-500">Completed</span>
+                <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                  Completed
+                </span>
               </div>
             </div>
           )}
           <div className="mt-2 grid grid-cols-2 gap-2">
             {(stats?.statusBreakdown || []).map((s) => (
-              <div key={s.name} className="flex items-center justify-between text-xs px-2 py-1 rounded-lg bg-slate-50">
-                <span className="flex items-center gap-1.5 text-slate-600">
+              <div
+                key={s.name}
+                className="flex items-center justify-between text-xs px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800/80"
+              >
+                <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
                   <span className="h-2 w-2 rounded-full" style={{ backgroundColor: s.color }} />
                   {s.name}
                 </span>
-                <span className="font-semibold text-slate-900">{s.value}</span>
+                <span className="font-semibold text-slate-900 dark:text-white">{s.value}</span>
               </div>
             ))}
           </div>
@@ -369,8 +397,12 @@ export default function OverviewView({
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
           {/* Pending vs Completed Bar Chart */}
           <div className="card p-6">
-            <h3 className="text-base font-bold text-slate-900">Employee Productivity</h3>
-            <p className="text-xs text-slate-500 mb-4">Completed vs pending tasks per member</p>
+            <h3 className="text-base font-bold text-slate-900 dark:text-white">
+              Employee Productivity
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
+              Completed vs pending tasks per member
+            </p>
             {employeePerformance.length === 0 ? (
               <div className="flex h-60 items-center justify-center text-sm text-slate-400">
                 No team members assigned yet.
@@ -379,22 +411,16 @@ export default function OverviewView({
               <div className="h-60 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={employeePerformance.slice(0, 7)}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
+                    <CartesianGrid strokeDasharray="3 3" stroke={gridColor} vertical={false} />
                     <XAxis
                       dataKey="name"
-                      tick={{ fontSize: 11, fill: "#64748B" }}
+                      tick={{ fontSize: 11, fill: tickColor }}
                       tickFormatter={(v) => v.split(" ")[0]}
                       axisLine={false}
                       tickLine={false}
                     />
-                    <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: "#64748B" }} axisLine={false} tickLine={false} />
-                    <Tooltip
-                      contentStyle={{
-                        borderRadius: "12px",
-                        border: "1px solid #E2E8F0",
-                        fontSize: "12px",
-                      }}
-                    />
+                    <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: tickColor }} axisLine={false} tickLine={false} />
+                    <Tooltip contentStyle={tooltipStyle} />
                     <Legend wrapperStyle={{ fontSize: "12px" }} />
                     <Bar dataKey="completed" name="Completed" fill="#10B981" radius={[6, 6, 0, 0]} />
                     <Bar dataKey="pending" name="Pending" fill="#6366F1" radius={[6, 6, 0, 0]} />
@@ -406,24 +432,26 @@ export default function OverviewView({
 
           {/* Bottom Team Performance Table */}
           <div className="card overflow-hidden">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800">
               <div>
-                <h3 className="text-base font-bold text-slate-900">
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">
                   {role === "admin" ? "Top Employee Performance" : "My Team Performance"}
                 </h3>
-                <p className="text-xs text-slate-500">Real-time completion rate by member</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Real-time completion rate by member
+                </p>
               </div>
               <button
                 type="button"
                 onClick={() => onNavigate("team")}
-                className="text-xs font-semibold text-indigo-600 hover:text-indigo-700"
+                className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:text-indigo-700"
               >
                 View all
               </button>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                <thead className="bg-slate-50 dark:bg-slate-800/60 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                   <tr>
                     <th className="px-6 py-3">Employee</th>
                     <th className="px-4 py-3 text-center">Assigned</th>
@@ -432,7 +460,7 @@ export default function OverviewView({
                     <th className="px-6 py-3 text-right">Performance</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {employeePerformance.length === 0 ? (
                     <tr>
                       <td colSpan={5} className="px-6 py-10 text-center text-sm text-slate-400">
@@ -441,30 +469,30 @@ export default function OverviewView({
                     </tr>
                   ) : (
                     employeePerformance.slice(0, 6).map((emp) => (
-                      <tr key={emp._id} className="hover:bg-slate-50/70 transition">
+                      <tr key={emp._id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition">
                         <td className="px-6 py-3">
                           <div className="flex items-center gap-2.5">
                             <Avatar name={emp.name} color={emp.avatarColor} size="sm" />
                             <div>
-                              <p className="font-semibold text-slate-900 text-xs sm:text-sm">
+                              <p className="font-semibold text-slate-900 dark:text-white text-xs sm:text-sm">
                                 {emp.name}
                               </p>
                               <p className="text-[11px] text-slate-400">{emp.department}</p>
                             </div>
                           </div>
                         </td>
-                        <td className="px-4 py-3 text-center font-medium text-slate-700">
+                        <td className="px-4 py-3 text-center font-medium text-slate-700 dark:text-slate-300">
                           {emp.assigned}
                         </td>
-                        <td className="px-4 py-3 text-center font-semibold text-emerald-600">
+                        <td className="px-4 py-3 text-center font-semibold text-emerald-600 dark:text-emerald-400">
                           {emp.completed}
                         </td>
-                        <td className="px-4 py-3 text-center font-medium text-amber-600">
+                        <td className="px-4 py-3 text-center font-medium text-amber-600 dark:text-amber-400">
                           {emp.pending}
                         </td>
                         <td className="px-6 py-3">
                           <div className="flex items-center justify-end gap-2">
-                            <div className="h-2 w-16 rounded-full bg-slate-100 overflow-hidden">
+                            <div className="h-2 w-16 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
                               <div
                                 className={`h-full rounded-full ${
                                   emp.performance >= 75
@@ -476,7 +504,7 @@ export default function OverviewView({
                                 style={{ width: `${emp.performance}%` }}
                               />
                             </div>
-                            <span className="text-xs font-bold text-slate-800 w-9 text-right">
+                            <span className="text-xs font-bold text-slate-800 dark:text-slate-200 w-9 text-right">
                               {emp.performance}%
                             </span>
                           </div>
@@ -495,13 +523,13 @@ export default function OverviewView({
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="card p-6">
           <div className="flex items-center justify-between mb-4">
-            <h3 className="text-base font-bold text-slate-900">
+            <h3 className="text-base font-bold text-slate-900 dark:text-white">
               {role === "user" ? "Upcoming Deadlines" : "Priority & Upcoming Tasks"}
             </h3>
             <button
               type="button"
               onClick={() => onNavigate("tasks")}
-              className="text-xs font-semibold text-indigo-600 hover:text-indigo-700"
+              className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:text-indigo-700"
             >
               See all
             </button>
@@ -517,15 +545,15 @@ export default function OverviewView({
                   key={task._id}
                   type="button"
                   onClick={() => onOpenTask(task)}
-                  className="flex w-full items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50/60 p-3 text-left hover:bg-white hover:border-indigo-200 hover:shadow-sm transition"
+                  className="flex w-full items-center justify-between gap-3 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 p-3 text-left hover:bg-white dark:hover:bg-slate-800 hover:border-indigo-200 dark:hover:border-indigo-700 hover:shadow-sm transition"
                 >
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold text-slate-900">
+                    <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
                       {task.taskTitle}
                     </p>
-                    <p className="mt-0.5 text-xs text-slate-500">
+                    <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                       {task.assignedEmp || "Unassigned"} •{" "}
-                      <span className={isOverdue(task) ? "text-rose-600 font-semibold" : ""}>
+                      <span className={isOverdue(task) ? "text-rose-600 dark:text-rose-400 font-semibold" : ""}>
                         {formatDate(task.dueDate)}
                       </span>
                     </p>
@@ -542,7 +570,7 @@ export default function OverviewView({
 
         <div className="card p-6">
           <div className="flex items-center justify-between mb-4">
-            <h3 className="text-base font-bold text-slate-900">
+            <h3 className="text-base font-bold text-slate-900 dark:text-white">
               {role === "admin" || role === "manager"
                 ? "Pending Approvals & Overdue"
                 : "Overdue Attention"}
@@ -551,14 +579,14 @@ export default function OverviewView({
               <button
                 type="button"
                 onClick={() => onNavigate("approvals")}
-                className="text-xs font-semibold text-indigo-600 hover:text-indigo-700"
+                className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:text-indigo-700"
               >
                 Open Queue
               </button>
             )}
           </div>
           {reviewList.length === 0 && overdueList.length === 0 ? (
-            <p className="py-8 text-center text-sm text-emerald-600 font-medium">
+            <p className="py-8 text-center text-sm text-emerald-600 dark:text-emerald-400 font-medium">
               Everything is on schedule with zero blockers!
             </p>
           ) : (
@@ -568,11 +596,13 @@ export default function OverviewView({
                   key={`rev-${task._id}`}
                   type="button"
                   onClick={() => onOpenTask(task)}
-                  className="flex w-full items-center justify-between gap-3 rounded-xl border border-amber-200/80 bg-amber-50/50 p-3 text-left hover:bg-amber-50 transition"
+                  className="flex w-full items-center justify-between gap-3 rounded-xl border border-amber-200/80 dark:border-amber-800/60 bg-amber-50/50 dark:bg-amber-950/30 p-3 text-left hover:bg-amber-50 dark:hover:bg-amber-950/50 transition"
                 >
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-slate-900">{task.taskTitle}</p>
-                    <p className="text-xs text-amber-700">
+                    <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
+                      {task.taskTitle}
+                    </p>
+                    <p className="text-xs text-amber-700 dark:text-amber-300">
                       Submitted by {task.assignedEmp || "Employee"} for approval
                     </p>
                   </div>
@@ -586,15 +616,17 @@ export default function OverviewView({
                   key={`ov-${task._id}`}
                   type="button"
                   onClick={() => onOpenTask(task)}
-                  className="flex w-full items-center justify-between gap-3 rounded-xl border border-rose-200/80 bg-rose-50/50 p-3 text-left hover:bg-rose-50 transition"
+                  className="flex w-full items-center justify-between gap-3 rounded-xl border border-rose-200/80 dark:border-rose-800/60 bg-rose-50/50 dark:bg-rose-950/30 p-3 text-left hover:bg-rose-50 dark:hover:bg-rose-950/50 transition"
                 >
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-slate-900">{task.taskTitle}</p>
-                    <p className="text-xs text-rose-700">
+                    <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
+                      {task.taskTitle}
+                    </p>
+                    <p className="text-xs text-rose-700 dark:text-rose-300">
                       Overdue • Due {formatDate(task.dueDate)}
                     </p>
                   </div>
-                  <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0" />
+                  <AlertTriangle className="h-4 w-4 text-rose-600 dark:text-rose-400 shrink-0" />
                 </button>
               ))}
             </div>

@@ -16,7 +16,7 @@ export default function Avatar({ name = "?", color = "#4F46E5", size = "md" }) {
 
   return (
     <div
-      className={`inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-white ring-2 ring-white ${sizes[size] || sizes.md}`}
+      className={`inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-white ring-2 ring-white dark:ring-slate-900 ${sizes[size] || sizes.md}`}
       style={{ backgroundColor: color || "#4F46E5" }}
       title={name}
     >

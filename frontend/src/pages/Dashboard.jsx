@@ -1,10 +1,12 @@
 import { useState, useEffect, useCallback } from "react";
-import { Loader2 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { api } from "../Api";
-import Sidebar from "../components/Layout/Sidebar";
+import Sidebar, { getNavItems } from "../components/Layout/Sidebar";
 import Topbar from "../components/Layout/Topbar";
 import TaskModal from "../components/common/TaskModal";
+import CommandPalette from "../components/common/CommandPalette";
+import DashboardSkeleton from "../components/common/Skeleton";
+import { useToast } from "../components/common/Toast";
 
 import OverviewView from "../views/OverviewView";
 import TasksView from "../views/TasksView";
@@ -20,9 +22,11 @@ import ProfileSettingsView from "../views/ProfileSettingsView";
 
 export default function Dashboard() {
   const { user, token, role, canManageTasks, isAdmin, updateUser, logout } = useAuth();
+  const { showToast } = useToast();
 
   const [activeView, setActiveView] = useState("overview");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const [stats, setStats] = useState(null);
@@ -81,6 +85,18 @@ export default function Dashboard() {
     loadAll();
   }, [loadAll]);
 
+  // Ctrl+K / Cmd+K quick search shortcut
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSearchOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
   const handleOpenCreateTask = () => {
     setTaskModal({ open: true, mode: "create", task: null });
   };
@@ -94,8 +110,9 @@ export default function Dashboard() {
       const updated = await api(`/task/${taskId}`, "PUT", { status }, token);
       setTasks((prev) => prev.map((t) => (t._id === taskId ? updated : t)));
       api("/dashboard/stats", "GET", null, token).then(setStats).catch(() => {});
+      showToast(`Task moved to ${status === "in-progress" ? "In Progress" : status}`, "success");
     } catch (err) {
-      alert(err.message);
+      showToast(err.message, "error");
     }
   };
 
@@ -117,10 +134,13 @@ export default function Dashboard() {
     (t) => t.status === "review" || t.approvalStatus === "pending"
   ).length;
 
+  const navItems = getNavItems(role, pendingApprovalCount);
+
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-slate-900">
+    <div className="min-h-screen bg-[#F8FAFC] dark:bg-slate-950 text-slate-900 dark:text-slate-100">
       <Sidebar
         role={role}
+        user={user}
         activeView={activeView}
         onSelect={setActiveView}
         onCreateTask={handleOpenCreateTask}
@@ -137,6 +157,7 @@ export default function Dashboard() {
           canManageTasks={canManageTasks}
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
           onCreateTask={handleOpenCreateTask}
+          onOpenSearch={() => setSearchOpen(true)}
           onNavigate={setActiveView}
           notifications={notifications}
           onMarkRead={handleMarkRead}
@@ -145,10 +166,7 @@ export default function Dashboard() {
 
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto">
           {loading ? (
-            <div className="flex flex-col items-center justify-center py-28 text-slate-500">
-              <Loader2 className="h-8 w-8 animate-spin text-indigo-600 mb-3" />
-              <p className="text-sm font-medium">Loading your workspace…</p>
-            </div>
+            <DashboardSkeleton />
           ) : (
             <>
               {activeView === "overview" && (
@@ -250,8 +268,26 @@ export default function Dashboard() {
         teamMembers={members}
         projects={projects}
         onClose={() => setTaskModal({ open: false, mode: "create", task: null })}
-        onSaved={() => loadAll()}
-        onDeleted={() => loadAll()}
+        onSaved={(_saved, action) => {
+          showToast(
+            action === "created" ? "Task created successfully!" : "Task updated successfully!",
+            "success"
+          );
+          loadAll();
+        }}
+        onDeleted={() => {
+          showToast("Task deleted.", "info");
+          loadAll();
+        }}
+      />
+
+      <CommandPalette
+        open={searchOpen}
+        onClose={() => setSearchOpen(false)}
+        tasks={tasks}
+        navItems={navItems}
+        onSelectView={setActiveView}
+        onOpenTask={handleOpenTask}
       />
     </div>
   );

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ShieldCheck, Check, X, Loader2, Save, KeyRound, Eye, EyeOff } from "lucide-react";
 import Avatar from "../components/common/Avatar";
 import { RoleBadge } from "../components/common/Badge";
+import { useToast } from "../components/common/Toast";
 import { api } from "../Api";
 
 const PERMISSIONS = [
@@ -17,6 +18,7 @@ const PERMISSIONS = [
 ];
 
 export default function ProfileSettingsView({ user, token, onUserUpdated }) {
+  const { showToast } = useToast();
   const [form, setForm] = useState({
     name: user?.name || "",
     jobTitle: user?.jobTitle || "",
@@ -43,8 +45,10 @@ export default function ProfileSettingsView({ user, token, onUserUpdated }) {
       const updated = await api("/auth/profile", "PUT", form, token);
       onUserUpdated?.(updated);
       setMsg("Profile updated successfully.");
+      showToast("Profile updated!", "success");
     } catch (err) {
       setMsg(`Error: ${err.message}`);
+      showToast(err.message, "error");
     } finally {
       setSaving(false);
     }
@@ -79,6 +83,7 @@ export default function ProfileSettingsView({ user, token, onUserUpdated }) {
         token
       );
       setPwdMsg({ type: "success", text: res.message || "Password updated successfully!" });
+      showToast("Password updated!", "success");
       setPwdForm({ currentPassword: "", newPassword: "", confirmPassword: "" });
     } catch (err) {
       setPwdMsg({ type: "error", text: err.message });
@@ -103,29 +108,35 @@ export default function ProfileSettingsView({ user, token, onUserUpdated }) {
   const strength = getStrength(pwdForm.newPassword);
 
   const renderCell = (val) => {
-    if (val === true) return <Check className="mx-auto h-4 w-4 text-emerald-600" />;
-    if (val === false) return <X className="mx-auto h-4 w-4 text-slate-300" />;
-    return <span className="text-xs font-semibold text-indigo-700">{val}</span>;
+    if (val === true) return <Check className="mx-auto h-4 w-4 text-emerald-600 dark:text-emerald-400" />;
+    if (val === false) return <X className="mx-auto h-4 w-4 text-slate-300 dark:text-slate-600" />;
+    return <span className="text-xs font-semibold text-indigo-700 dark:text-indigo-400">{val}</span>;
   };
 
   return (
     <div className="space-y-6 max-w-4xl">
       {/* Profile Card */}
       <div className="card p-6">
-        <div className="flex flex-col sm:flex-row sm:items-center gap-4 pb-6 border-b border-slate-100">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-4 pb-6 border-b border-slate-100 dark:border-slate-800">
           <Avatar name={user?.name} color={user?.avatarColor} size="lg" />
           <div>
             <div className="flex items-center gap-2.5">
-              <h2 className="text-xl font-bold text-slate-900">{user?.name}</h2>
+              <h2 className="text-xl font-bold text-slate-900 dark:text-white">{user?.name}</h2>
               <RoleBadge role={user?.role} />
             </div>
-            <p className="text-sm text-slate-500">{user?.email}</p>
+            <p className="text-sm text-slate-500 dark:text-slate-400">{user?.email}</p>
             <p className="mt-1 text-xs text-slate-400">
-              Department: <strong className="text-slate-600">{user?.department || "General"}</strong>
+              Department:{" "}
+              <strong className="text-slate-600 dark:text-slate-300">
+                {user?.department || "General"}
+              </strong>
               {user?.managerId?.name && (
                 <>
                   {" "}
-                  • Reports to: <strong className="text-slate-600">{user.managerId.name}</strong>
+                  • Reports to:{" "}
+                  <strong className="text-slate-600 dark:text-slate-300">
+                    {user.managerId.name}
+                  </strong>
                 </>
               )}
             </p>
@@ -135,10 +146,11 @@ export default function ProfileSettingsView({ user, token, onUserUpdated }) {
         <form onSubmit={handleSave} className="pt-6 space-y-4">
           {msg && (
             <div
+              role="status"
               className={`rounded-xl px-4 py-2.5 text-xs font-medium ${
                 msg.startsWith("Error")
-                  ? "bg-rose-50 text-rose-700 border border-rose-200"
-                  : "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                  ? "bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/70"
+                  : "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/70"
               }`}
             >
               {msg}
@@ -147,8 +159,11 @@ export default function ProfileSettingsView({ user, token, onUserUpdated }) {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="label-text">Full Name</label>
+              <label htmlFor="prof-name" className="label-text">
+                Full Name
+              </label>
               <input
+                id="prof-name"
                 type="text"
                 className="input-field"
                 value={form.name}
@@ -156,8 +171,11 @@ export default function ProfileSettingsView({ user, token, onUserUpdated }) {
               />
             </div>
             <div>
-              <label className="label-text">Job Title</label>
+              <label htmlFor="prof-job" className="label-text">
+                Job Title
+              </label>
               <input
+                id="prof-job"
                 type="text"
                 className="input-field"
                 placeholder="e.g. Frontend Developer"
@@ -168,8 +186,11 @@ export default function ProfileSettingsView({ user, token, onUserUpdated }) {
           </div>
 
           <div>
-            <label className="label-text">Skills</label>
+            <label htmlFor="prof-skills" className="label-text">
+              Skills
+            </label>
             <input
+              id="prof-skills"
               type="text"
               className="input-field"
               placeholder="React, Node.js, Tailwind CSS, MongoDB…"
@@ -187,28 +208,37 @@ export default function ProfileSettingsView({ user, token, onUserUpdated }) {
 
       {/* Password & Security Card */}
       <div className="card p-6">
-        <div className="flex items-center gap-2.5 pb-4 border-b border-slate-100">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+        <div className="flex items-center gap-2.5 pb-4 border-b border-slate-100 dark:border-slate-800">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400">
             <KeyRound className="h-4 w-4" />
           </div>
           <div>
-            <h3 className="text-base font-bold text-slate-900">Password & Security</h3>
-            <p className="text-xs text-slate-500">
+            <h3 className="text-base font-bold text-slate-900 dark:text-white">
+              Password & Security
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
               Update your account password. Changes are hashed with bcrypt on the server.
             </p>
           </div>
         </div>
 
         <form onSubmit={handleChangePassword} className="pt-5 space-y-4">
-          {/* Hidden username for browser password manager context */}
-          <input type="email" name="username" value={user?.email || ""} autoComplete="username" readOnly className="hidden" />
+          <input
+            type="email"
+            name="username"
+            value={user?.email || ""}
+            autoComplete="username"
+            readOnly
+            className="hidden"
+          />
 
           {pwdMsg.text && (
             <div
+              role="status"
               className={`rounded-xl px-4 py-2.5 text-xs font-medium border ${
                 pwdMsg.type === "error"
-                  ? "bg-rose-50 text-rose-700 border-rose-200"
-                  : "bg-emerald-50 text-emerald-700 border-emerald-200"
+                  ? "bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800/70"
+                  : "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/70"
               }`}
             >
               {pwdMsg.text}
@@ -216,9 +246,12 @@ export default function ProfileSettingsView({ user, token, onUserUpdated }) {
           )}
 
           <div>
-            <label className="label-text">Current Password</label>
+            <label htmlFor="pwd-current" className="label-text">
+              Current Password
+            </label>
             <div className="relative">
               <input
+                id="pwd-current"
                 type={showPwd.current ? "text" : "password"}
                 className="input-field pr-10"
                 autoComplete="current-password"
@@ -228,8 +261,9 @@ export default function ProfileSettingsView({ user, token, onUserUpdated }) {
               />
               <button
                 type="button"
+                aria-pressed={showPwd.current}
                 onClick={() => setShowPwd((s) => ({ ...s, current: !s.current }))}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
                 aria-label="Toggle current password"
               >
                 {showPwd.current ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -239,9 +273,12 @@ export default function ProfileSettingsView({ user, token, onUserUpdated }) {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="label-text">New Password</label>
+              <label htmlFor="pwd-new" className="label-text">
+                New Password
+              </label>
               <div className="relative">
                 <input
+                  id="pwd-new"
                   type={showPwd.next ? "text" : "password"}
                   className="input-field pr-10"
                   autoComplete="new-password"
@@ -251,8 +288,9 @@ export default function ProfileSettingsView({ user, token, onUserUpdated }) {
                 />
                 <button
                   type="button"
+                  aria-pressed={showPwd.next}
                   onClick={() => setShowPwd((s) => ({ ...s, next: !s.next }))}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
                   aria-label="Toggle new password"
                 >
                   {showPwd.next ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -260,20 +298,29 @@ export default function ProfileSettingsView({ user, token, onUserUpdated }) {
               </div>
               {strength && (
                 <div className="mt-2">
-                  <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden">
-                    <div className={`h-full transition-all ${strength.color}`} style={{ width: strength.width }} />
+                  <div className="h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                    <div
+                      className={`h-full transition-all ${strength.color}`}
+                      style={{ width: strength.width }}
+                    />
                   </div>
-                  <p className="mt-1 text-[11px] font-medium text-slate-500">
-                    Strength: <span className="font-semibold text-slate-700">{strength.label}</span>
+                  <p className="mt-1 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                    Strength:{" "}
+                    <span className="font-semibold text-slate-700 dark:text-slate-200">
+                      {strength.label}
+                    </span>
                   </p>
                 </div>
               )}
             </div>
 
             <div>
-              <label className="label-text">Confirm New Password</label>
+              <label htmlFor="pwd-confirm" className="label-text">
+                Confirm New Password
+              </label>
               <div className="relative">
                 <input
+                  id="pwd-confirm"
                   type={showPwd.confirm ? "text" : "password"}
                   className="input-field pr-10"
                   autoComplete="new-password"
@@ -283,8 +330,9 @@ export default function ProfileSettingsView({ user, token, onUserUpdated }) {
                 />
                 <button
                   type="button"
+                  aria-pressed={showPwd.confirm}
                   onClick={() => setShowPwd((s) => ({ ...s, confirm: !s.confirm }))}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
                   aria-label="Toggle confirm password"
                 >
                   {showPwd.confirm ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -301,17 +349,21 @@ export default function ProfileSettingsView({ user, token, onUserUpdated }) {
       </div>
 
       {/* Role Permissions Matrix */}
-      <div className="card overflow-hidden">
-        <div className="px-6 py-4 border-b border-slate-100 flex items-center gap-2.5">
-          <ShieldCheck className="h-5 w-5 text-indigo-600" />
+      {/* <div className="card overflow-hidden">
+        <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center gap-2.5">
+          <ShieldCheck className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
           <div>
-            <h3 className="text-base font-bold text-slate-900">Backend Role Permissions Matrix</h3>
-            <p className="text-xs text-slate-500">All permissions are strictly enforced on the Express API server.</p>
+            <h3 className="text-base font-bold text-slate-900 dark:text-white">
+              Backend Role Permissions Matrix
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              All permissions are strictly enforced on the Express API server.
+            </p>
           </div>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+            <thead className="bg-slate-50 dark:bg-slate-800/60 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               <tr>
                 <th className="px-6 py-3 text-left">Feature</th>
                 <th className="px-4 py-3 text-center">Admin</th>
@@ -319,10 +371,12 @@ export default function ProfileSettingsView({ user, token, onUserUpdated }) {
                 <th className="px-4 py-3 text-center">Employee</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {PERMISSIONS.map((p) => (
-                <tr key={p.feature} className="hover:bg-slate-50/70">
-                  <td className="px-6 py-3 font-medium text-slate-800">{p.feature}</td>
+                <tr key={p.feature} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                  <td className="px-6 py-3 font-medium text-slate-800 dark:text-slate-200">
+                    {p.feature}
+                  </td>
                   <td className="px-4 py-3 text-center">{renderCell(p.admin)}</td>
                   <td className="px-4 py-3 text-center">{renderCell(p.manager)}</td>
                   <td className="px-4 py-3 text-center">{renderCell(p.employee)}</td>
@@ -331,7 +385,7 @@ export default function ProfileSettingsView({ user, token, onUserUpdated }) {
             </tbody>
           </table>
         </div>
-      </div>
+      </div> */}
     </div>
   );
 }

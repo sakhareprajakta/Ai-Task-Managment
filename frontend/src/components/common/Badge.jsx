@@ -1,45 +1,45 @@
 export const STATUS_META = {
   todo: {
     label: "To Do",
-    bg: "bg-slate-100",
-    text: "text-slate-700",
+    bg: "bg-slate-100 dark:bg-slate-800",
+    text: "text-slate-700 dark:text-slate-300",
     dot: "bg-slate-400",
-    ring: "border-slate-200",
+    ring: "border-slate-200 dark:border-slate-700",
   },
   "in-progress": {
     label: "In Progress",
-    bg: "bg-indigo-50",
-    text: "text-indigo-700",
+    bg: "bg-indigo-50 dark:bg-indigo-950/60",
+    text: "text-indigo-700 dark:text-indigo-300",
     dot: "bg-indigo-500",
-    ring: "border-indigo-200",
+    ring: "border-indigo-200 dark:border-indigo-800/70",
   },
   review: {
     label: "In Review",
-    bg: "bg-amber-50",
-    text: "text-amber-700",
+    bg: "bg-amber-50 dark:bg-amber-950/60",
+    text: "text-amber-700 dark:text-amber-300",
     dot: "bg-amber-500",
-    ring: "border-amber-200",
+    ring: "border-amber-200 dark:border-amber-800/70",
   },
   done: {
     label: "Completed",
-    bg: "bg-emerald-50",
-    text: "text-emerald-700",
+    bg: "bg-emerald-50 dark:bg-emerald-950/60",
+    text: "text-emerald-700 dark:text-emerald-300",
     dot: "bg-emerald-500",
-    ring: "border-emerald-200",
+    ring: "border-emerald-200 dark:border-emerald-800/70",
   },
 };
 
 export const PRIORITY_META = {
-  low: { label: "Low", bg: "bg-slate-100", text: "text-slate-600" },
-  medium: { label: "Medium", bg: "bg-sky-50", text: "text-sky-700" },
-  high: { label: "High", bg: "bg-orange-50", text: "text-orange-700" },
-  urgent: { label: "Urgent", bg: "bg-rose-50", text: "text-rose-700" },
+  low: { label: "Low", bg: "bg-slate-100 dark:bg-slate-800", text: "text-slate-600 dark:text-slate-300" },
+  medium: { label: "Medium", bg: "bg-sky-50 dark:bg-sky-950/60", text: "text-sky-700 dark:text-sky-300" },
+  high: { label: "High", bg: "bg-orange-50 dark:bg-orange-950/60", text: "text-orange-700 dark:text-orange-300" },
+  urgent: { label: "Urgent", bg: "bg-rose-50 dark:bg-rose-950/60", text: "text-rose-700 dark:text-rose-300" },
 };
 
 export const ROLE_META = {
-  admin: { label: "Admin", bg: "bg-violet-50", text: "text-violet-700", border: "border-violet-200" },
-  manager: { label: "Manager", bg: "bg-indigo-50", text: "text-indigo-700", border: "border-indigo-200" },
-  user: { label: "Employee", bg: "bg-emerald-50", text: "text-emerald-700", border: "border-emerald-200" },
+  admin: { label: "Admin", bg: "bg-violet-50 dark:bg-violet-950/60", text: "text-violet-700 dark:text-violet-300", border: "border-violet-200 dark:border-violet-800/70" },
+  manager: { label: "Manager", bg: "bg-indigo-50 dark:bg-indigo-950/60", text: "text-indigo-700 dark:text-indigo-300", border: "border-indigo-200 dark:border-indigo-800/70" },
+  user: { label: "Employee", bg: "bg-emerald-50 dark:bg-emerald-950/60", text: "text-emerald-700 dark:text-emerald-300", border: "border-emerald-200 dark:border-emerald-800/70" },
 };
 
 export function StatusBadge({ status }) {

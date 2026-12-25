@@ -1,6 +1,5 @@
 import { useState, useEffect } from "react";
 import {
-  X,
   Sparkles,
   Calendar,
   Clock,
@@ -13,9 +12,12 @@ import {
   ListChecks,
   ShieldCheck,
   AlertCircle,
+  Plus,
 } from "lucide-react";
 import { api } from "../../Api";
 import { StatusBadge, PriorityBadge, formatDate } from "./Badge";
+import Modal from "./Modal";
+import ConfirmDialog from "./ConfirmDialog";
 
 export default function TaskModal({
   open,
@@ -33,10 +35,13 @@ export default function TaskModal({
   const isCreate = mode === "create" || !task;
   const [activeTab, setActiveTab] = useState("details");
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [aiLoading, setAiLoading] = useState("");
   const [error, setError] = useState("");
   const [approvalNote, setApprovalNote] = useState("");
   const [commentText, setCommentText] = useState("");
+  const [newSubtaskTitle, setNewSubtaskTitle] = useState("");
   const [subtasks, setSubtasks] = useState([]);
   const [comments, setComments] = useState([]);
 
@@ -59,6 +64,8 @@ export default function TaskModal({
     setActiveTab("details");
     setApprovalNote("");
     setCommentText("");
+    setNewSubtaskTitle("");
+    setConfirmDeleteOpen(false);
 
     if (task && !isCreate) {
       setForm({
@@ -92,8 +99,6 @@ export default function TaskModal({
       setComments([]);
     }
   }, [open, task, isCreate]);
-
-  if (!open) return null;
 
   const handleAiSuggestDesc = async () => {
     if (!form.taskTitle.trim()) {
@@ -176,6 +181,29 @@ export default function TaskModal({
       setError(err.message);
     } finally {
       setAiLoading("");
+    }
+  };
+
+  const handleAddManualSubtask = async (e) => {
+    e.preventDefault();
+    const title = newSubtaskTitle.trim();
+    if (!title) return;
+    if (!isCreate && task?._id) {
+      try {
+        const updated = await api(
+          `/task/${task._id}/subtasks`,
+          "POST",
+          { subtasks: [{ title, estimatedHours: 1 }] },
+          token
+        );
+        setSubtasks(updated);
+        setNewSubtaskTitle("");
+      } catch (err) {
+        setError(err.message);
+      }
+    } else {
+      setSubtasks((prev) => [...prev, { title, estimatedHours: 1, completed: false }]);
+      setNewSubtaskTitle("");
     }
   };
 
@@ -285,50 +313,73 @@ export default function TaskModal({
     }
   };
 
-  const handleDelete = async () => {
-    if (!task?._id || !window.confirm("Delete this task permanently?")) return;
+  const handleConfirmDelete = async () => {
+    if (!task?._id) return;
+    setDeleting(true);
     try {
       await api(`/task/${task._id}`, "DELETE", null, token);
+      setConfirmDeleteOpen(false);
       onDeleted?.(task._id);
       onClose();
     } catch (err) {
       setError(err.message);
+      setConfirmDeleteOpen(false);
+    } finally {
+      setDeleting(false);
     }
   };
 
   const assignableUsers = teamMembers.filter((m) => m.role === "user" || canManageTasks);
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative z-10 w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
-        {/* Header */}
-        <div className="flex items-start justify-between gap-4 px-6 py-4 border-b border-slate-100">
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-lg font-bold text-slate-900">
-                {isCreate ? "Create New Task" : canManageTasks ? "Task Details" : "Update Task Progress"}
-              </h2>
-              {!isCreate && task && <StatusBadge status={task.status} />}
-            </div>
-            <p className="mt-0.5 text-xs text-slate-500">
-              {isCreate
-                ? "Use Gemini AI to generate descriptions, priority, or subtasks."
-                : `Assigned to ${task?.assignedEmp || "Unassigned"} • Due ${formatDate(task?.dueDate)}`}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
+  const modalSubtitle = isCreate
+    ? "Use Gemini AI to generate descriptions, priority, or subtasks."
+    : `Assigned to ${task?.assignedEmp || "Unassigned"} • Due ${formatDate(task?.dueDate)}`;
 
+  return (
+    <>
+      <Modal
+        open={open}
+        onClose={onClose}
+        title={
+          <span className="flex items-center gap-2 flex-wrap">
+            <span>
+              {isCreate ? "Create New Task" : canManageTasks ? "Task Details" : "Update Task Progress"}
+            </span>
+            {!isCreate && task && <StatusBadge status={task.status} />}
+          </span>
+        }
+        subtitle={modalSubtitle}
+        maxWidth="max-w-2xl"
+        footer={
+          <>
+            <div>
+              {!isCreate && canManageTasks && (
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeleteOpen(true)}
+                  className="btn-danger"
+                >
+                  <Trash2 className="h-4 w-4" /> Delete
+                </button>
+              )}
+            </div>
+            <div className="flex items-center gap-2">
+              <button type="button" onClick={onClose} className="btn-secondary">
+                Cancel
+              </button>
+              {activeTab === "details" && (
+                <button type="submit" form="task-modal-form" disabled={saving} className="btn-primary">
+                  {saving && <Loader2 className="h-4 w-4 animate-spin" />}
+                  {isCreate ? "Create Task" : "Save Changes"}
+                </button>
+              )}
+            </div>
+          </>
+        }
+      >
         {/* Tabs */}
         {!isCreate && (
-          <div className="flex gap-1 px-6 pt-3 border-b border-slate-100">
+          <div role="tablist" aria-label="Task sections" className="flex gap-1 px-6 pt-3 border-b border-slate-100 dark:border-slate-800">
             {[
               { id: "details", label: "Details" },
               { id: "subtasks", label: `Subtasks (${subtasks.length})` },
@@ -337,11 +388,13 @@ export default function TaskModal({
               <button
                 key={tab.id}
                 type="button"
+                role="tab"
+                aria-selected={activeTab === tab.id}
                 onClick={() => setActiveTab(tab.id)}
                 className={`px-3.5 py-2 text-xs font-semibold border-b-2 transition ${
                   activeTab === tab.id
-                    ? "border-indigo-600 text-indigo-600"
-                    : "border-transparent text-slate-500 hover:text-slate-700"
+                    ? "border-indigo-600 text-indigo-600 dark:text-indigo-400 dark:border-indigo-400"
+                    : "border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
                 }`}
               >
                 {tab.label}
@@ -351,9 +404,12 @@ export default function TaskModal({
         )}
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto px-6 py-5">
+        <div className="px-6 py-5">
           {error && (
-            <div className="mb-4 flex items-center gap-2 rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs font-medium text-rose-700">
+            <div
+              role="alert"
+              className="mb-4 flex items-center gap-2 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800/70 px-3.5 py-2.5 text-xs font-medium text-rose-700 dark:text-rose-300"
+            >
               <AlertCircle className="h-4 w-4 shrink-0" />
               {error}
             </div>
@@ -362,9 +418,13 @@ export default function TaskModal({
           {activeTab === "details" && (
             <form id="task-modal-form" onSubmit={handleSave} className="space-y-4">
               <div>
-                <label className="label-text">Task Title *</label>
+                <label htmlFor="task-title-input" className="label-text">
+                  Task Title *
+                </label>
                 <input
+                  id="task-title-input"
                   type="text"
+                  autoFocus={isCreate}
                   className="input-field"
                   placeholder="e.g. Build employee onboarding module"
                   value={form.taskTitle}
@@ -375,14 +435,16 @@ export default function TaskModal({
 
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-                  <label className="label-text mb-0">Description</label>
+                  <label htmlFor="task-desc-input" className="label-text mb-0">
+                    Description
+                  </label>
                   {canManageTasks && (
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <button
                         type="button"
                         onClick={handleAiSuggestDesc}
                         disabled={Boolean(aiLoading)}
-                        className="inline-flex items-center gap-1 rounded-lg bg-violet-50 px-2.5 py-1 text-[11px] font-semibold text-violet-700 hover:bg-violet-100 transition"
+                        className="inline-flex items-center gap-1 rounded-lg bg-violet-50 dark:bg-violet-950/60 px-2.5 py-1 text-[11px] font-semibold text-violet-700 dark:text-violet-300 hover:bg-violet-100 dark:hover:bg-violet-900/50 transition"
                       >
                         {aiLoading === "suggest" ? (
                           <Loader2 className="h-3 w-3 animate-spin" />
@@ -395,7 +457,7 @@ export default function TaskModal({
                         type="button"
                         onClick={handleAiPriority}
                         disabled={Boolean(aiLoading)}
-                        className="inline-flex items-center gap-1 rounded-lg bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100 transition"
+                        className="inline-flex items-center gap-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 px-2.5 py-1 text-[11px] font-semibold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition"
                       >
                         {aiLoading === "priority" ? (
                           <Loader2 className="h-3 w-3 animate-spin" />
@@ -408,7 +470,7 @@ export default function TaskModal({
                         type="button"
                         onClick={handleAiBreakdown}
                         disabled={Boolean(aiLoading)}
-                        className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100 transition"
+                        className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition"
                       >
                         {aiLoading === "breakdown" ? (
                           <Loader2 className="h-3 w-3 animate-spin" />
@@ -421,8 +483,9 @@ export default function TaskModal({
                   )}
                 </div>
                 <textarea
+                  id="task-desc-input"
                   rows={3}
-                  className="input-field resize-none"
+                  className="input-field resize-y"
                   placeholder="Add clear goals, acceptance criteria, or notes…"
                   value={form.taskDesc}
                   disabled={!canManageTasks && !isCreate}
@@ -432,8 +495,11 @@ export default function TaskModal({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="label-text">Status</label>
+                  <label htmlFor="task-status-select" className="label-text">
+                    Status
+                  </label>
                   <select
+                    id="task-status-select"
                     className="input-field"
                     value={form.status}
                     onChange={(e) => setForm((p) => ({ ...p, status: e.target.value }))}
@@ -448,9 +514,12 @@ export default function TaskModal({
                 </div>
 
                 <div>
-                  <label className="label-text">Priority</label>
+                  <label htmlFor="task-priority-select" className="label-text">
+                    Priority
+                  </label>
                   {canManageTasks ? (
                     <select
+                      id="task-priority-select"
                       className="input-field"
                       value={form.priority}
                       onChange={(e) => setForm((p) => ({ ...p, priority: e.target.value }))}
@@ -468,9 +537,12 @@ export default function TaskModal({
                 </div>
 
                 <div>
-                  <label className="label-text">Assigned Employee</label>
+                  <label htmlFor="task-assignee-select" className="label-text">
+                    Assigned Employee
+                  </label>
                   {canManageTasks ? (
                     <select
+                      id="task-assignee-select"
                       className="input-field"
                       value={form.assignedTo}
                       onChange={(e) => {
@@ -490,16 +562,19 @@ export default function TaskModal({
                       ))}
                     </select>
                   ) : (
-                    <p className="py-2 text-sm font-medium text-slate-700">
+                    <p className="py-2 text-sm font-medium text-slate-700 dark:text-slate-300">
                       {form.assignedEmp || user?.name}
                     </p>
                   )}
                 </div>
 
                 <div>
-                  <label className="label-text">Project</label>
+                  <label htmlFor="task-project-select" className="label-text">
+                    Project
+                  </label>
                   {canManageTasks ? (
                     <select
+                      id="task-project-select"
                       className="input-field"
                       value={form.projectId}
                       onChange={(e) => setForm((p) => ({ ...p, projectId: e.target.value }))}
@@ -512,17 +587,18 @@ export default function TaskModal({
                       ))}
                     </select>
                   ) : (
-                    <p className="py-2 text-sm text-slate-700">
+                    <p className="py-2 text-sm text-slate-700 dark:text-slate-300">
                       {task?.projectId?.name || "General"}
                     </p>
                   )}
                 </div>
 
                 <div>
-                  <label className="label-text flex items-center gap-1">
+                  <label htmlFor="task-due-date" className="label-text flex items-center gap-1">
                     <Calendar className="h-3.5 w-3.5" /> Due Date
                   </label>
                   <input
+                    id="task-due-date"
                     type="date"
                     className="input-field"
                     value={form.dueDate}
@@ -533,8 +609,11 @@ export default function TaskModal({
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="label-text">Est. Hours</label>
+                    <label htmlFor="task-est-hours" className="label-text">
+                      Est. Hours
+                    </label>
                     <input
+                      id="task-est-hours"
                       type="number"
                       min="0"
                       step="0.5"
@@ -546,8 +625,11 @@ export default function TaskModal({
                     />
                   </div>
                   <div>
-                    <label className="label-text">Actual Hrs</label>
+                    <label htmlFor="task-actual-hours" className="label-text">
+                      Actual Hrs
+                    </label>
                     <input
+                      id="task-actual-hours"
                       type="number"
                       min="0"
                       step="0.5"
@@ -562,8 +644,8 @@ export default function TaskModal({
 
               {/* Approval panel for Managers/Admins */}
               {!isCreate && canManageTasks && task?.status === "review" && (
-                <div className="mt-4 rounded-xl bg-amber-50 border border-amber-200 p-4 space-y-3">
-                  <div className="flex items-center gap-2 text-amber-800">
+                <div className="mt-4 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 p-4 space-y-3">
+                  <div className="flex items-center gap-2 text-amber-800 dark:text-amber-300">
                     <ShieldCheck className="h-4 w-4" />
                     <span className="text-xs font-bold uppercase tracking-wide">
                       Pending Manager Approval
@@ -571,7 +653,7 @@ export default function TaskModal({
                   </div>
                   <input
                     type="text"
-                    className="input-field bg-white"
+                    className="input-field"
                     placeholder="Add review feedback (optional)…"
                     value={approvalNote}
                     onChange={(e) => setApprovalNote(e.target.value)}
@@ -589,7 +671,7 @@ export default function TaskModal({
                       type="button"
                       disabled={saving}
                       onClick={() => handleApproval("rejected")}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-white border border-rose-200 px-3.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50 transition"
+                      className="btn-danger py-2 text-xs"
                     >
                       Request Changes
                     </button>
@@ -598,18 +680,20 @@ export default function TaskModal({
               )}
 
               {!isCreate && task?.approvalNote && (
-                <div className="rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-2.5 text-xs text-slate-600">
-                  <span className="font-semibold text-slate-800">Latest Review Note: </span>
+                <div className="rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 px-3.5 py-2.5 text-xs text-slate-600 dark:text-slate-300">
+                  <span className="font-semibold text-slate-800 dark:text-white">
+                    Latest Review Note:{" "}
+                  </span>
                   {task.approvalNote}
                 </div>
               )}
 
               {isCreate && subtasks.length > 0 && (
-                <div className="rounded-xl bg-indigo-50/60 border border-indigo-100 p-3.5">
-                  <p className="text-xs font-semibold text-indigo-800 mb-2">
+                <div className="rounded-xl bg-indigo-50/60 dark:bg-indigo-950/40 border border-indigo-100 dark:border-indigo-800/60 p-3.5">
+                  <p className="text-xs font-semibold text-indigo-800 dark:text-indigo-300 mb-2">
                     {subtasks.length} AI-generated subtask(s) will be saved with this task
                   </p>
-                  <ul className="space-y-1 text-xs text-indigo-700 list-disc list-inside">
+                  <ul className="space-y-1 text-xs text-indigo-700 dark:text-indigo-300 list-disc list-inside">
                     {subtasks.map((s, i) => (
                       <li key={i}>
                         {s.title} ({s.estimatedHours}h)
@@ -624,24 +708,38 @@ export default function TaskModal({
           {activeTab === "subtasks" && (
             <div className="space-y-3">
               {canManageTasks && (
-                <button
-                  type="button"
-                  onClick={handleAiBreakdown}
-                  disabled={Boolean(aiLoading)}
-                  className="btn-secondary w-full text-xs border-indigo-200 text-indigo-700 bg-indigo-50/50 hover:bg-indigo-50"
-                >
-                  {aiLoading === "breakdown" ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Sparkles className="h-4 w-4" />
-                  )}
-                  Generate More Subtasks with Gemini AI
-                </button>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <form onSubmit={handleAddManualSubtask} className="flex flex-1 gap-2">
+                    <input
+                      type="text"
+                      className="input-field py-2 text-xs"
+                      placeholder="Add a subtask manually…"
+                      value={newSubtaskTitle}
+                      onChange={(e) => setNewSubtaskTitle(e.target.value)}
+                    />
+                    <button type="submit" className="btn-secondary py-2 px-3 text-xs shrink-0">
+                      <Plus className="h-3.5 w-3.5" /> Add
+                    </button>
+                  </form>
+                  <button
+                    type="button"
+                    onClick={handleAiBreakdown}
+                    disabled={Boolean(aiLoading)}
+                    className="btn-secondary py-2 text-xs border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 bg-indigo-50/50 dark:bg-indigo-950/40 hover:bg-indigo-50 shrink-0"
+                  >
+                    {aiLoading === "breakdown" ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Sparkles className="h-4 w-4" />
+                    )}
+                    AI Breakdown
+                  </button>
+                </div>
               )}
 
               {subtasks.length === 0 ? (
                 <p className="py-10 text-center text-sm text-slate-400">
-                  No subtasks yet. Managers can generate a breakdown using AI.
+                  No subtasks yet. Add one above or generate a breakdown with AI.
                 </p>
               ) : (
                 <div className="space-y-2">
@@ -650,17 +748,19 @@ export default function TaskModal({
                       key={s._id || idx}
                       type="button"
                       onClick={() => handleToggleSubtask(s, idx)}
-                      className="flex w-full items-center justify-between gap-3 rounded-xl border border-slate-200 p-3 text-left hover:bg-slate-50 transition"
+                      className="flex w-full items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-slate-700/80 p-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/60 transition"
                     >
                       <span className="flex items-center gap-3 min-w-0">
                         {s.completed ? (
                           <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500" />
                         ) : (
-                          <Circle className="h-4 w-4 shrink-0 text-slate-300" />
+                          <Circle className="h-4 w-4 shrink-0 text-slate-300 dark:text-slate-600" />
                         )}
                         <span
                           className={`text-sm ${
-                            s.completed ? "line-through text-slate-400" : "text-slate-800"
+                            s.completed
+                              ? "line-through text-slate-400"
+                              : "text-slate-800 dark:text-slate-100"
                           }`}
                         >
                           {s.title}
@@ -688,12 +788,12 @@ export default function TaskModal({
                   comments.map((c, idx) => (
                     <div
                       key={c._id || idx}
-                      className="rounded-xl bg-slate-50 border border-slate-100 p-3"
+                      className="rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-100 dark:border-slate-800 p-3"
                     >
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold text-slate-900">
+                        <span className="text-xs font-semibold text-slate-900 dark:text-white">
                           {c.userName}{" "}
-                          <span className="text-[10px] font-medium uppercase text-indigo-600 ml-1">
+                          <span className="text-[10px] font-medium uppercase text-indigo-600 dark:text-indigo-400 ml-1">
                             {c.userRole === "user" ? "Employee" : c.userRole}
                           </span>
                         </span>
@@ -701,7 +801,7 @@ export default function TaskModal({
                           {new Date(c.createdAt).toLocaleString()}
                         </span>
                       </div>
-                      <p className="mt-1 text-sm text-slate-700">{c.text}</p>
+                      <p className="mt-1 text-sm text-slate-700 dark:text-slate-200">{c.text}</p>
                     </div>
                   ))
                 )}
@@ -715,36 +815,24 @@ export default function TaskModal({
                   value={commentText}
                   onChange={(e) => setCommentText(e.target.value)}
                 />
-                <button type="submit" className="btn-primary px-4 shrink-0">
+                <button type="submit" aria-label="Send comment" className="btn-primary px-4 shrink-0">
                   <Send className="h-4 w-4" />
                 </button>
               </form>
             </div>
           )}
         </div>
+      </Modal>
 
-        {/* Footer */}
-        <div className="flex items-center justify-between gap-3 px-6 py-4 border-t border-slate-100 bg-slate-50/70">
-          <div>
-            {!isCreate && canManageTasks && (
-              <button type="button" onClick={handleDelete} className="btn-danger">
-                <Trash2 className="h-4 w-4" /> Delete
-              </button>
-            )}
-          </div>
-          <div className="flex items-center gap-2">
-            <button type="button" onClick={onClose} className="btn-secondary">
-              Cancel
-            </button>
-            {activeTab === "details" && (
-              <button type="submit" form="task-modal-form" disabled={saving} className="btn-primary">
-                {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-                {isCreate ? "Create Task" : "Save Changes"}
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
-    </div>
+      <ConfirmDialog
+        open={confirmDeleteOpen}
+        title="Delete Task"
+        message={`Are you sure you want to permanently delete "${task?.taskTitle || "this task"}"? This action cannot be undone.`}
+        confirmLabel="Delete Task"
+        loading={deleting}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setConfirmDeleteOpen(false)}
+      />
+    </>
   );
 }
